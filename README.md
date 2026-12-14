@@ -23,8 +23,6 @@ data every night over Bluetooth LE; a web app shows and saves it on phone or PC.
 - Web app (one HTML file, no libraries): live values, TSV download and a chart in
   Chrome on Android or Windows – host it free on GitHub Pages
 
-<p align="center"><img src="docs/webapp.png" width="300" alt="Web app on a phone (simulated data)"><br><sub>Web app on a phone (simulated data)</sub></p>
-
 ## Hardware
 
 | Part | Qty |
@@ -39,7 +37,7 @@ data every night over Bluetooth LE; a web app shows and saves it on phone or PC.
 1. **Wire:** red → 3.3V, black → GND, yellow → D2, 4.7 kΩ between D2 and 3.3V.
 2. **Arduino IDE:** install the board package *Arduino Mbed OS Nano Boards* and the
    libraries ArduinoBLE, OneWire, DallasTemperature and LittleFS_Mbed_RP2040.
-3. **Upload** `firmware/firmware.ino`. The Serial Monitor (115200 baud) should show
+3. **Upload** `nano-t-logger.ino`. The Serial Monitor (115200 baud) should show
    `Storage: flash (LittleFS)`.
 4. **Raspberry Pi:** install ble-serial, set the board's address in
    `nano-t-logger.sh` and add it to cron. Measurements end up in
@@ -47,22 +45,21 @@ data every night over Bluetooth LE; a web app shows and saves it on phone or PC.
 5. **Phone:** enable GitHub Pages and open
    `https://fgreil.github.io/nano-t-logger/nano-t-logger.html` in Chrome.
 
-All details are in **[GUIDE.md](GUIDE.md)**: wiring, commands, the Pi setup, the file
+All details are in **[docs/GUIDE.md](docs/GUIDE.md)**: wiring, commands, the Pi setup, the file
 formats and troubleshooting.
 
 ## Repository layout
 
 ```
 ├── README.md
-├── GUIDE.md                  full guide
 ├── LICENSE                   GPL-3.0
 ├── .gitignore                keeps data/ out of Git
-├── docs/                     wiring illustration, web app screenshot
-├── firmware/firmware.ino     sketch for the Nano (Arduino IDE)
+├── docs/                     GUIDE.md (full guide), wiring illustration
+├── nano-t-logger.ino         sketch for the Nano (Arduino IDE)
 ├── nano-t-logger.sh          nightly download on the Raspberry Pi
 ├── nano-t-logger.html        web app for phone and PC (Web Bluetooth)
-├── f418-nano-t-logger.html   project page for f418.eu/nano-t-logger, with copies of the
-│                             sketch, Pi script and app to download (GUIDE.md, section 10)
+├── f418-nano-t-logger.html   project page for f418.eu/nano-t-logger; links to the sketch,
+│                             Pi script and app next to it (docs/GUIDE.md, section 10)
 ├── .github/workflows/        compiles the firmware on every push
 └── data/                     created by the script, not in Git
 ```
