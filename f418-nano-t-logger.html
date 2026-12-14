@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nano-t-logger – f418.eu</title>
+    <style>
+        /*
+         VOICE: quiet, typewriter-minimal, same family as f418.eu/snake and f418.eu/bs
+         IDEA: the project page printed on a receipt: what you get, what you need, where to go
+         COLOUR: #f5f5f5 page, white card, single accent #502379
+         TYPE: Courier New; running text in the explanations in a proportional sans
+        */
+        * { box-sizing: border-box; }
+        html { color-scheme: light; }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #f5f5f5;
+            color: #1d1d1f;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .receipt {
+            background-color: white;
+            width: 100%;
+            max-width: 560px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 1px solid #ddd;
+        }
+
+        .top { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+        .pill { display: flex; background: #f5f5f7; border-radius: 20px; padding: 4px; gap: 4px; }
+        .pill button {
+            font-family: inherit; background: none; border: none; color: #86868b; cursor: pointer;
+            transition: all 0.3s ease; padding: 6px 16px; border-radius: 16px; font-size: 13px; font-weight: 500;
+        }
+        .pill button:hover:not(.active) { color: #1d1d1f; }
+        .pill button.active { background: #502379; color: white; }
+        .pill button:focus-visible { outline: 2px solid #502379; outline-offset: 1px; }
+
+        .store-name {
+            text-align: center; font-size: clamp(22px, 6vw, 32px); font-weight: bold;
+            margin-bottom: 6px; letter-spacing: 2px; line-height: 1.2;
+        }
+        .subtitle { text-align: center; font-size: 14px; color: #666; margin-bottom: 18px; }
+        .divider { border-top: 1px dashed #333; margin: 15px 0; }
+
+        .figure svg { width: 100%; height: auto; display: block; }
+
+        .item {
+            display: flex; justify-content: space-between; align-items: baseline;
+            gap: 12px; margin: 8px 0; font-size: 14px;
+        }
+        .item-name { flex: 1; }
+        .value { text-align: right; white-space: nowrap; color: #502379; }
+        .item.total { font-weight: bold; }
+
+        /* Two big links, as round-cornered pills in the accent */
+        .links { display: flex; gap: 10px; flex-wrap: wrap; }
+        .links a {
+            flex: 1 1 200px; text-align: center; text-decoration: none; font-size: 14px; font-weight: bold;
+            padding: 10px 14px; border-radius: 20px; border: 1px solid #502379; color: #502379;
+        }
+        .links a.primary { background: #502379; color: #fff; }
+        .links a:hover { opacity: 0.85; }
+        .links a:focus-visible { outline: 2px solid #502379; outline-offset: 2px; }
+        .hint { font-size: 12px; color: #666; text-align: center; margin-top: 8px; }
+
+        details > summary {
+            list-style: none; cursor: pointer; display: flex; justify-content: space-between;
+            align-items: baseline; gap: 12px; font-weight: bold; font-size: 15px; padding: 4px 0; user-select: none;
+        }
+        details > summary::-webkit-details-marker { display: none; }
+        .summary-title { display: flex; gap: 8px; align-items: baseline; }
+        .chev { color: #502379; display: inline-block; transition: transform 0.2s ease; }
+        details[open] > summary .chev { transform: rotate(90deg); }
+        details > summary:hover .summary-text { color: #502379; }
+        details > summary:focus-visible { outline: 2px solid #502379; outline-offset: 2px; border-radius: 4px; }
+        .abstract p { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 10px 0; }
+
+        /* Round download button (same family as the icon buttons on snake / bs) */
+        .dl {
+            width: 26px; height: 26px; border-radius: 50%; padding: 0; flex: none; cursor: pointer;
+            border: 1px solid #ddd; background: #f5f5f7; color: #502379;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .dl:hover { background: #e8e8ed; }
+        a.dl { text-decoration: none; }
+        .dl:focus-visible { outline: 2px solid #502379; outline-offset: 2px; }
+        .dl svg { width: 16px; height: 16px; }
+        .item.dlrow { align-items: center; margin: 4px 0; }
+        .subdivider { border-top: 1px dashed #c7c7cc; margin: 12px 0; }
+
+        a { color: #502379; }
+        .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
+        .nowrap { white-space: nowrap; }
+        .footer a { color: #86868b; text-decoration: none; }
+        .footer a:hover { color: #1d1d1f; }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .receipt { padding: 16px; }
+            .store-name { letter-spacing: 1px; }
+            .item { font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt">
+        <div class="top">
+            <div class="pill">
+                <button type="button" id="langDE">DE</button>
+                <button type="button" id="langEN">EN</button>
+            </div>
+        </div>
+
+        <div class="store-name">nano-t-logger</div>
+        <div class="subtitle" data-i18n="subtitle"></div>
+
+        <div class="divider"></div>
+
+        <div class="figure" role="img" id="figure"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="'Courier New', Courier, monospace">
+  <title>nano-t-logger wiring: DS18B20 probes on one 1-Wire bus to an Arduino Nano RP2040 Connect (top view)</title>
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5f5f7"/>
+      <stop offset="0.45" stop-color="#d1d1d6"/>
+      <stop offset="0.55" stop-color="#a1a1a6"/>
+      <stop offset="1" stop-color="#e8e8ed"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef0f3"/>
+      <stop offset="1" stop-color="#c3c8cf"/>
+    </linearGradient>
+    <g id="probe">
+      <rect x="0" y="-8" width="118" height="16" rx="8" fill="url(#steel)" stroke="#86868b" stroke-width="1"/>
+      <rect x="112" y="-10" width="34" height="20" rx="3" fill="#1d1d1f"/>
+    </g>
+    <!-- castellated edge pad with the header pin below -->
+    <g id="padL">
+      <rect x="-8" y="-8" width="20" height="16" rx="3" fill="#c9ced6" stroke="#9aa0a8" stroke-width="0.8"/>
+      <circle r="4" fill="#1d1d1f"/>
+    </g>
+    <g id="padR">
+      <rect x="-12" y="-8" width="20" height="16" rx="3" fill="#c9ced6" stroke="#9aa0a8" stroke-width="0.8"/>
+      <circle r="4" fill="#1d1d1f"/>
+    </g>
+  </defs>
+
+  <!-- light card, readable on light and dark backgrounds -->
+  <rect x="0" y="0" rx="14" fill="#f7f7f9" stroke="#e5e5ea"/>
+
+  <!-- probes and their 5 m cables -->
+  <g fill="none" stroke="#1d1d1f" stroke-width="5" stroke-linecap="round">
+    <path d="M206 140 C 300 140, 310 330, 392 330"/>
+    <path d="M206 220 C 290 220, 320 342, 392 342"/>
+    <path d="M206 300 C 290 300, 330 354, 392 354"/>
+    <path d="M206 460 C 300 460, 310 378, 392 378"/>
+  </g>
+  <use href="#probe" x="60" y="140"/>
+  <use href="#probe" x="60" y="220"/>
+  <use href="#probe" x="60" y="300"/>
+  <use href="#probe" x="60" y="460"/>
+  <g fill="#86868b">
+    <circle cx="133" cy="362" r="4"/><circle cx="133" cy="380" r="4"/><circle cx="133" cy="398" r="4"/>
+  </g>
+  <g font-size="22" font-weight="700" fill="#1d1d1f">
+    <text x="60" y="122">T1</text>
+    <text x="60" y="202">T2</text>
+    <text x="60" y="282">T3</text>
+    <text x="60" y="442">Tn</text>
+  </g>
+
+  <!-- screw terminal: VCC, DATA, GND -->
+  <rect x="392" y="262" width="28" height="164" rx="6" fill="#48484a" stroke="#2c2c2e" stroke-width="1.5"/>
+
+  <!-- bus wires, in their real colours -->
+  <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M420 280 H590 V30 H880 V137 H816" stroke="#dc2626"/>
+    <path d="M420 380 H644" stroke="#eab308"/>
+    <path d="M420 407 H644" stroke="#1d1d1f"/>
+  </g>
+  <g font-size="22" font-weight="700" fill="#1d1d1f">
+    <text x="428" y="268">VCC</text>
+    <text x="428" y="368">DATA</text>
+    <text x="428" y="434">GND</text>
+  </g>
+
+  <!-- 4.7 kOhm pull-up between DATA and VCC -->
+  <line x1="590" y1="280" x2="590" y2="380" stroke="#666666" stroke-width="2.5"/>
+  <rect x="575" y="292" width="30" height="76" rx="9" fill="#e7c9a0" stroke="#92400e" stroke-width="1.2"/>
+  <g stroke-width="5">
+    <line x1="575" y1="306" x2="605" y2="306" stroke="#facc15"/>
+    <line x1="575" y1="318" x2="605" y2="318" stroke="#7c3aed"/>
+    <line x1="575" y1="330" x2="605" y2="330" stroke="#dc2626"/>
+    <line x1="575" y1="353" x2="605" y2="353" stroke="#b8860b"/>
+  </g>
+  <circle cx="590" cy="280" r="4.5" fill="#666666"/>
+  <circle cx="590" cy="380" r="4.5" fill="#666666"/>
+  <text x="566" y="336" font-size="22" font-weight="700" fill="#502379" text-anchor="end">4.7 kΩ</text>
+
+  <!-- ============ Arduino Nano RP2040 Connect, top view, USB on top ============ -->
+  <rect x="630" y="70" width="200" height="452" rx="10" fill="#22578c" stroke="#173f66" stroke-width="2"/>
+  <!-- traces -->
+  <g fill="none" stroke="#2f6aa3" stroke-width="2">
+    <path d="M700 150 V175 H716"/><path d="M760 140 V160"/>
+    <path d="M712 240 H700 V290"/><path d="M748 240 H760 V290"/>
+    <path d="M716 362 V380"/><path d="M744 362 V380"/>
+  </g>
+  <!-- corner holes with gold rings -->
+  <g fill="#f7f7f9" stroke="#c9a227" stroke-width="3">
+    <circle cx="646" cy="86" r="5"/><circle cx="814" cy="86" r="5"/>
+    <circle cx="646" cy="506" r="5"/><circle cx="814" cy="506" r="5"/>
+  </g>
+
+  <!-- micro-USB socket, overhanging the top edge -->
+  <rect x="696" y="58" width="68" height="52" rx="3" fill="#c7ccd3" stroke="#8e939a" stroke-width="1.2"/>
+  <rect x="688" y="92" width="8" height="12" rx="1" fill="#b0b5bc"/>
+  <rect x="764" y="92" width="8" height="12" rx="1" fill="#b0b5bc"/>
+  <path d="M702 58 H758 L754 66 H706 Z" fill="#3a3a3c"/>
+  <line x1="704" y1="80" x2="756" y2="80" stroke="#a1a6ad" stroke-width="1"/>
+
+  <!-- next to the USB: reset button, microphone, LEDs -->
+  <rect x="700" y="124" width="22" height="22" rx="2" fill="#e8dcc8" stroke="#bfae92"/>
+  <circle cx="711" cy="135" r="7" fill="#ffffff" stroke="#cfc3ad"/>
+  <rect x="738" y="126" width="22" height="16" rx="2" fill="#1d1d1f"/>
+  <circle cx="749" cy="134" r="3" fill="#8e939a"/>
+  <rect x="702" y="158" width="7" height="5" fill="#c9a227"/><rect x="752" y="152" width="7" height="5" fill="#e5e5ea"/>
+
+  <!-- IMU and flash -->
+  <rect x="704" y="180" width="18" height="18" rx="2" fill="#2b2b2e"/>
+  <rect x="728" y="178" width="34" height="26" rx="2" fill="#2b2b2e"/>
+  <g fill="#8e939a"><rect x="731" y="175" width="3" height="3"/><rect x="738" y="175" width="3" height="3"/><rect x="745" y="175" width="3" height="3"/><rect x="752" y="175" width="3" height="3"/></g>
+  <rect x="712" y="214" width="9" height="6" fill="#c9a227"/><rect x="742" y="216" width="6" height="9" fill="#c9a227"/>
+
+  <!-- RP2040, the large chip near the radio module -->
+  <rect x="700" y="290" width="60" height="60" rx="3" fill="#2b2b2e"/>
+  <g stroke="#8e939a" stroke-width="2" stroke-dasharray="2 3">
+    <line x1="704" y1="288" x2="758" y2="288"/><line x1="704" y1="352" x2="758" y2="352"/>
+    <line x1="698" y1="294" x2="698" y2="348"/><line x1="762" y1="294" x2="762" y2="348"/>
+  </g>
+  <text x="730" y="324" font-size="9" fill="#a1a1a6" text-anchor="middle">RP2040</text>
+  <rect x="708" y="258" width="14" height="14" rx="2" fill="#2b2b2e"/><rect x="738" y="260" width="16" height="10" rx="2" fill="#2b2b2e"/>
+
+  <!-- u-blox NINA-W102 radio module with metal shield, at the far end -->
+  <rect x="688" y="384" width="84" height="88" rx="3" fill="#3d4a3a"/>
+  <rect x="692" y="388" width="76" height="80" rx="3" fill="url(#shield)" stroke="#a1a6ad"/>
+  <text x="730" y="425" font-size="10" font-weight="700" fill="#555" text-anchor="middle">NINA</text>
+  <text x="730" y="440" font-size="9" fill="#555" text-anchor="middle">W102</text>
+  <!-- antenna bracket at the board's end -->
+  <rect x="694" y="480" width="72" height="14" rx="2" fill="#d1d5db" stroke="#9aa0a8"/>
+  <g fill="#9aa0a8"><rect x="704" y="484" width="10" height="6"/><rect x="725" y="484" width="10" height="6"/><rect x="746" y="484" width="10" height="6"/></g>
+
+  <!-- castellated edge pads: left D12 … TX1, right D13 … VIN (top to bottom) -->
+  <g>
+    <use href="#padL" x="642" y="110"/><use href="#padL" x="642" y="137"/><use href="#padL" x="642" y="164"/>
+    <use href="#padL" x="642" y="191"/><use href="#padL" x="642" y="218"/><use href="#padL" x="642" y="245"/>
+    <use href="#padL" x="642" y="272"/><use href="#padL" x="642" y="299"/><use href="#padL" x="642" y="326"/>
+    <use href="#padL" x="642" y="353"/><use href="#padL" x="642" y="380"/><use href="#padL" x="642" y="407"/>
+    <use href="#padL" x="642" y="434"/><use href="#padL" x="642" y="461"/><use href="#padL" x="642" y="488"/>
+    <use href="#padR" x="818" y="110"/><use href="#padR" x="818" y="137"/><use href="#padR" x="818" y="164"/>
+    <use href="#padR" x="818" y="191"/><use href="#padR" x="818" y="218"/><use href="#padR" x="818" y="245"/>
+    <use href="#padR" x="818" y="272"/><use href="#padR" x="818" y="299"/><use href="#padR" x="818" y="326"/>
+    <use href="#padR" x="818" y="353"/><use href="#padR" x="818" y="380"/><use href="#padR" x="818" y="407"/>
+    <use href="#padR" x="818" y="434"/><use href="#padR" x="818" y="461"/><use href="#padR" x="818" y="488"/>
+  </g>
+  <g font-size="9.5" fill="#b9cde0">
+    <text x="660" y="113">D12</text><text x="660" y="140">D11</text><text x="660" y="167">D10</text>
+    <text x="660" y="194">D9</text><text x="660" y="221">D8</text><text x="660" y="248">D7</text>
+    <text x="660" y="275">D6</text><text x="660" y="302">D5</text><text x="660" y="329">D4</text>
+    <text x="660" y="356">D3</text>
+    <text x="660" y="437">RST</text><text x="660" y="464">RX0</text><text x="660" y="491">TX1</text>
+  </g>
+  <g font-size="9.5" fill="#b9cde0" text-anchor="end">
+    <text x="800" y="113">D13</text>
+    <text x="800" y="167">REF</text><text x="800" y="194">A0</text><text x="800" y="221">A1</text>
+    <text x="800" y="248">A2</text><text x="800" y="275">A3</text><text x="800" y="302">A4</text>
+    <text x="800" y="329">A5</text><text x="800" y="356">A6</text><text x="800" y="383">A7</text>
+    <text x="800" y="410">5V</text><text x="800" y="437">RST</text><text x="800" y="464">GND</text>
+    <text x="800" y="491">VIN</text>
+  </g>
+  <!-- the three pins in use -->
+  <g font-size="11" font-weight="700" fill="#ffffff">
+    <text x="660" y="384">D2</text>
+    <text x="660" y="411">GND</text>
+    <text x="800" y="141" text-anchor="end">3.3V</text>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-width="2">
+    <rect x="631" y="369" width="22" height="22" rx="4"/>
+    <rect x="631" y="396" width="22" height="22" rx="4"/>
+    <rect x="807" y="126" width="22" height="22" rx="4"/>
+  </g>
+
+  <text x="618" y="508" font-size="22" font-weight="700" fill="#1d1d1f" text-anchor="end">Nano RP2040 Connect</text>
+
+  <!-- radio waves from the NINA module -->
+  <g fill="none" stroke="#9568c2" stroke-width="3" stroke-linecap="round">
+    <path d="M850 414 A 18 18 0 0 1 850 442"/>
+    <path d="M862 404 A 32 32 0 0 1 862 452"/>
+    <path d="M874 394 A 46 46 0 0 1 874 462"/>
+  </g>
+
+</svg></div>
+
+        <div class="divider"></div>
+
+        <details open>
+            <summary><span class="summary-title"><span class="chev">▸</span><span class="summary-text" data-i18n="getTitle"></span></span></summary>
+            <div class="item dlrow"><span class="item-name" data-i18n="dlIno"></span><a class="dl" id="dl-ino" href="firmware.ino" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4v8M4.8 7.4 8 10.6l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 13.6h10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a></div>
+            <div class="item"><span class="item-name" data-i18n="g1"></span><span class="value" data-i18n="g1v"></span></div>
+            <div class="item"><span class="item-name" data-i18n="g2"></span><span class="value" data-i18n="g2v"></span></div>
+            <div class="item dlrow"><span class="item-name" data-i18n="dlSh"></span><a class="dl" id="dl-sh" href="nano-t-logger.sh" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4v8M4.8 7.4 8 10.6l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 13.6h10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a></div>
+            <div class="item dlrow"><span class="item-name" data-i18n="dlApp"></span><a class="dl" id="dl-app" href="nano-t-logger.html" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4v8M4.8 7.4 8 10.6l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 13.6h10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></a></div>
+            <div class="subdivider"></div>
+            <div class="item"><span class="item-name">Arduino Nano RP2040 Connect</span><span class="value">1×</span></div>
+            <div class="item"><span class="item-name" data-i18n="n2"></span><span class="value">1–10×</span></div>
+            <div class="item"><span class="item-name" data-i18n="n3"></span><span class="value">1×</span></div>
+            <div class="item"><span class="item-name" data-i18n="n4"></span><span class="value" data-i18n="n4v"></span></div>
+            <div class="item"><span class="item-name" data-i18n="n5"></span><span class="value" data-i18n="n5v"></span></div>
+            <div class="abstract"><p data-i18n="getMoreText"></p><p data-i18n="circuit"></p></div>
+        </details>
+
+        <div class="divider"></div>
+
+        <div class="links">
+            <a class="primary" href="https://github.com/fgreil/nano-t-logger" target="_blank" rel="noopener" data-i18n="openRepo"></a>
+        </div>
+
+        <div class="divider"></div>
+
+        <details>
+            <summary><span class="summary-title"><span class="chev">▸</span><span class="summary-text" data-i18n="howTitle"></span></span></summary>
+            <div class="abstract">
+                <p data-i18n="how1"></p>
+                <p data-i18n="how2"></p>
+                <p data-i18n="how3"></p>
+            </div>
+        </details>
+
+        <div class="divider"></div>
+
+        <details>
+            <summary><span class="summary-title"><span class="chev">▸</span><span class="summary-text" data-i18n="aboutTitle"></span></span></summary>
+            <div class="abstract">
+                <p data-i18n="about1"></p>
+                <p data-i18n="about2"></p>
+            </div>
+        </details>
+
+        <div class="divider"></div>
+
+        <div class="footer">
+            <span class="nowrap"><a href="https://f418.eu/nano-t-logger">https://f418.eu/nano-t-logger</a> &star;</span>
+            <span class="nowrap"><a href="mailto:info@f418.eu">info@f418.eu</a> &star;</span>
+            <span class="nowrap">2026-12-14</span>
+        </div>
+    </div>
+
+    <script>
+    {
+        const T = {
+            en: {
+                subtitle: 'Arduino temperature logger with Bluetooth download',
+                figure: 'Wiring: DS18B20 probes on one wire to an Arduino Nano RP2040 Connect',
+                getTitle: 'The project',
+                getMoreText: 'The firmware turns the Nano into a logger that keeps months of readings on its own. Every night, the cronjob on a Raspberry Pi fetches the last three days and builds one clean table (TSV). The HTML file shows the current values and saves the data whenever you like – on a phone or PC, without installation.',
+                dlApp: 'HTML for Chrome (PC or mobile)', dlIno: 'Firmware for Arduino', dlSh: 'Cronjob for Raspberry Pi', dlTip: f => `Download ${f}`,
+                g1: 'Readings', g1v: 'e.g. every 5 min',
+                g2: 'Memory, 5 probes', g2v: '104–208 days',
+                circuit: 'All probes hang on the same three lines: red to 3.3V, black to GND, yellow to the data pin D2. A single 4.7 kΩ resistor between D2 and 3.3V serves all of them. Join the probe cables at a small terminal block next to the board; with many or long cables, a 2.2 kΩ resistor makes the bus more robust. Some soldering is needed: the three bus wires and the resistor go onto the Nano’s pins (and its pin headers, if your board came without them).',
+                n2: 'DS18B20 waterproof probe', n3: 'Resistor 4.7 kΩ', n4: 'Raspberry Pi', n4v: 'optional',
+                n5: 'Soldering iron and solder', n5v: 'needed', openRepo: 'Source on GitHub',
+                howTitle: 'How it works',
+                how1: 'The Nano reads all probes every five minutes (adjustable) and stores the values in its own flash memory – months of data, safe across power cuts.',
+                how2: 'Every night a Raspberry Pi fetches the last three days over Bluetooth and turns everything into one clean table (TSV) – every reading exactly once, sorted by time. The downloads overlap on purpose: a night with bad reception is filled in the next night.',
+                how3: 'The app shows the current values and downloads the data on demand – right in the browser, no installation.',
+                aboutTitle: 'About',
+                about1: 'Early version: the firmware, the Pi script and the app were tested against a simulated board, not yet on real hardware. Reports and fixes are welcome on GitHub.',
+                about2: 'Open source under GPL-3.0. Written with Claude Opus 5.5 by Anthropic, December 2026; idea, hardware and review by f418.eu.'
+            },
+            de: {
+                subtitle: 'Arduino-Temperatur-Logger mit Bluetooth-Download',
+                figure: 'Verdrahtung: DS18B20-Fühler an einer Leitung zum Arduino Nano RP2040 Connect',
+                getTitle: 'Das Projekt',
+                getMoreText: 'Die Firmware macht den Nano zu einem Logger, der monatelang selbstständig Messwerte speichert. Jede Nacht holt der Cronjob auf einem Raspberry Pi die letzten drei Tage ab und baut daraus eine saubere Tabelle (TSV). Die HTML-Datei zeigt die aktuellen Werte und speichert die Daten bei Bedarf – auf Handy oder PC, ohne Installation.',
+                dlApp: 'HTML für Chrome (PC oder Handy)', dlIno: 'Firmware für Arduino', dlSh: 'Cronjob für Raspberry Pi', dlTip: f => `${f} herunterladen`,
+                g1: 'Messungen', g1v: 'z. B. alle 5 min',
+                g2: 'Speicher, 5 Fühler', g2v: '104–208 Tage',
+                circuit: 'Alle Fühler hängen an denselben drei Leitungen: Rot an 3,3 V, Schwarz an GND, Gelb an den Datenpin D2. Ein einziger 4,7-kΩ-Widerstand zwischen D2 und 3,3 V reicht für alle. Die Kabel an einer kleinen Klemmleiste neben dem Board zusammenführen; bei vielen oder langen Kabeln macht ein 2,2-kΩ-Widerstand den Bus robuster. Etwas Löten ist nötig: Die drei Bus-Leitungen und der Widerstand kommen an die Pins des Nano (und dessen Stiftleisten, falls das Board ohne geliefert wurde).',
+                n2: 'DS18B20-Fühler, wasserdicht', n3: 'Widerstand 4,7 kΩ', n4: 'Raspberry Pi', n4v: 'optional',
+                n5: 'Lötkolben und Lötzinn', n5v: 'nötig', openRepo: 'Quellcode auf GitHub',
+                howTitle: 'So funktioniert’s',
+                how1: 'Der Nano liest alle fünf Minuten (einstellbar) alle Fühler und speichert die Werte im eigenen Flash-Speicher – Monate an Daten, sicher auch bei Stromausfall.',
+                how2: 'Jede Nacht holt ein Raspberry Pi per Bluetooth die letzten drei Tage ab und macht daraus eine saubere Tabelle (TSV) – jede Messung genau einmal, nach Zeit sortiert. Die Downloads überlappen absichtlich: Eine Nacht mit schlechtem Empfang füllt die nächste wieder auf.',
+                how3: 'Die App zeigt die aktuellen Werte und lädt die Daten bei Bedarf herunter – direkt im Browser, ohne Installation.',
+                aboutTitle: 'Über das Projekt',
+                about1: 'Frühe Version: Firmware, Pi-Skript und App wurden gegen ein simuliertes Board getestet, noch nicht mit echter Hardware. Rückmeldungen und Verbesserungen sind auf GitHub willkommen.',
+                about2: 'Open Source unter GPL-3.0. Geschrieben mit Claude Opus 5.5 von Anthropic, Dezember 2026; Idee, Hardware und Prüfung: f418.eu.'
+            }
+        };
+
+        let lang = 'en';
+        try {
+            const saved = localStorage.getItem('nano-t-logger-lang');
+            if (saved === 'de' || saved === 'en') lang = saved;
+            else lang = (navigator.languages && navigator.languages[0] || navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+        } catch (e) {}
+
+        const $ = id => document.getElementById(id);
+        function setLanguage(l) {
+            lang = l;
+            document.documentElement.lang = l;
+            document.querySelectorAll('[data-i18n]').forEach(e => { const k = e.dataset.i18n; if (T[l][k]) e.textContent = T[l][k]; });
+            $('figure').setAttribute('aria-label', T[l].figure);
+            ['dl-app', 'dl-ino', 'dl-sh'].forEach(id => { const f = $(id).getAttribute('href'); $(id).title = T[l].dlTip(f); $(id).setAttribute('aria-label', T[l].dlTip(f)); });
+            $('langDE').classList.toggle('active', l === 'de');
+            $('langEN').classList.toggle('active', l === 'en');
+        }
+        $('langDE').addEventListener('click', () => { try { localStorage.setItem('nano-t-logger-lang', 'de'); } catch (e) {} setLanguage('de'); });
+        $('langEN').addEventListener('click', () => { try { localStorage.setItem('nano-t-logger-lang', 'en'); } catch (e) {} setLanguage('en'); });
+        setLanguage(lang);
+    }
+    </script>
+</body>
+</html>
