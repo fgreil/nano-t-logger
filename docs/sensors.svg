@@ -137,4 +137,46 @@
     <use href="#padL" x="642" y="272"/><use href="#padL" x="642" y="299"/><use href="#padL" x="642" y="326"/>
     <use href="#padL" x="642" y="353"/><use href="#padL" x="642" y="380"/><use href="#padL" x="642" y="407"/>
     <use href="#padL" x="642" y="434"/><use href="#padL" x="642" y="461"/><use href="#padL" x="642" y="488"/>
-    <use href="#padR" x="818" y="110"/><use href="#padR" x="818" y="137"/><use href="#p
+    <use href="#padR" x="818" y="110"/><use href="#padR" x="818" y="137"/><use href="#padR" x="818" y="164"/>
+    <use href="#padR" x="818" y="191"/><use href="#padR" x="818" y="218"/><use href="#padR" x="818" y="245"/>
+    <use href="#padR" x="818" y="272"/><use href="#padR" x="818" y="299"/><use href="#padR" x="818" y="326"/>
+    <use href="#padR" x="818" y="353"/><use href="#padR" x="818" y="380"/><use href="#padR" x="818" y="407"/>
+    <use href="#padR" x="818" y="434"/><use href="#padR" x="818" y="461"/><use href="#padR" x="818" y="488"/>
+  </g>
+  <g font-size="9.5" fill="#b9cde0">
+    <text x="660" y="113">D12</text><text x="660" y="140">D11</text><text x="660" y="167">D10</text>
+    <text x="660" y="194">D9</text><text x="660" y="221">D8</text><text x="660" y="248">D7</text>
+    <text x="660" y="275">D6</text><text x="660" y="302">D5</text><text x="660" y="329">D4</text>
+    <text x="660" y="356">D3</text>
+    <text x="660" y="437">RST</text><text x="660" y="464">RX0</text><text x="660" y="491">TX1</text>
+  </g>
+  <g font-size="9.5" fill="#b9cde0" text-anchor="end">
+    <text x="800" y="113">D13</text>
+    <text x="800" y="167">REF</text><text x="800" y="194">A0</text><text x="800" y="221">A1</text>
+    <text x="800" y="248">A2</text><text x="800" y="275">A3</text><text x="800" y="302">A4</text>
+    <text x="800" y="329">A5</text><text x="800" y="356">A6</text><text x="800" y="383">A7</text>
+    <text x="800" y="410">5V</text><text x="800" y="437">RST</text><text x="800" y="464">GND</text>
+    <text x="800" y="491">VIN</text>
+  </g>
+  <!-- the three pins in use -->
+  <g font-size="11" font-weight="700" fill="#ffffff">
+    <text x="660" y="384">D2</text>
+    <text x="660" y="411">GND</text>
+    <text x="800" y="141" text-anchor="end">3.3V</text>
+  </g>
+  <g fill="none" stroke="#ffffff" stroke-width="2">
+    <rect x="631" y="369" width="22" height="22" rx="4"/>
+    <rect x="631" y="396" width="22" height="22" rx="4"/>
+    <rect x="807" y="126" width="22" height="22" rx="4"/>
+  </g>
+
+  <text x="618" y="508" font-size="22" font-weight="700" fill="#1d1d1f" text-anchor="end">Nano RP2040 Connect</text>
+
+  <!-- radio waves from the NINA module -->
+  <g fill="none" stroke="#9568c2" stroke-width="3" stroke-linecap="round">
+    <path d="M850 414 A 18 18 0 0 1 850 442"/>
+    <path d="M862 404 A 32 32 0 0 1 862 452"/>
+    <path d="M874 394 A 46 46 0 0 1 874 462"/>
+  </g>
+
+</svg>
