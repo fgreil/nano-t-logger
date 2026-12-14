@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     nano-t-logger web app - Copyright (C) 2026 f418.eu
+     Written with Claude Opus 5.5 (Anthropic). No external libraries: Web Bluetooth only. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nano-t-logger – f418.eu</title>
+    <style>
+        /*
+         VOICE: quiet, typewriter-minimal, same family as f418.eu/snake and f418.eu/bs
+         IDEA: the temperature log printed on a receipt: card, dashed dividers, label/value rows
+         COLOUR: #f5f5f5 page, white card, single accent #502379; chart lines in the purple/green
+                 family of the snake page
+         TYPE: Courier New; running text in the explanations in a proportional sans
+        */
+        * { box-sizing: border-box; }
+        html { color-scheme: light; }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #f5f5f5;
+            color: #1d1d1f;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .receipt {
+            background-color: white;
+            width: 100%;
+            max-width: 560px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border: 1px solid #ddd;
+        }
+
+        /* ---- Language pill ---- */
+        .top { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+        .pill { display: flex; background: #f5f5f7; border-radius: 20px; padding: 4px; gap: 4px; }
+        .pill button {
+            font-family: inherit; background: none; border: none; color: #86868b; cursor: pointer;
+            transition: all 0.3s ease; padding: 6px 16px; border-radius: 16px; font-size: 13px; font-weight: 500;
+        }
+        .pill button:hover:not(.active) { color: #1d1d1f; }
+        .pill button.active { background: #502379; color: white; }
+        .pill button:focus-visible { outline: 2px solid #502379; outline-offset: 1px; }
+
+        .store-name {
+            text-align: center; font-size: clamp(22px, 6vw, 32px); font-weight: bold;
+            margin-bottom: 6px; letter-spacing: 2px; line-height: 1.2;
+        }
+        .subtitle { text-align: center; font-size: 14px; color: #666; margin-bottom: 18px; }
+        .divider { border-top: 1px dashed #333; margin: 15px 0; }
+
+        /* ---- Receipt rows ---- */
+        .item {
+            display: flex; justify-content: space-between; align-items: baseline;
+            gap: 12px; margin: 8px 0; font-size: 14px; min-height: 22px;
+        }
+        .item-name { flex: 1; }
+        .value { text-align: right; white-space: nowrap; color: #502379; font-variant-numeric: tabular-nums; }
+        .value.off { color: #c7c7cc; }
+        .note { font-size: 12px; color: #666; margin: 6px 0 2px; min-height: 16px; }
+        .note.err { color: #1d1d1f; font-weight: bold; }
+
+        /* ---- Controls row (as in snake / bs) ---- */
+        .settings { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .setting { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .status { font-size: 13px; color: #86868b; }
+        .status.on { color: #502379; }
+
+        .seg {
+            display: inline-flex; height: 26px; padding: 2px; gap: 2px;
+            background: #f5f5f7; border: 1px solid #ddd; border-radius: 20px;
+        }
+        .seg button {
+            font-family: inherit; background: none; border: none; color: #86868b; cursor: pointer;
+            padding: 0 9px; min-width: 26px; border-radius: 16px; font-size: 12px; line-height: 1;
+        }
+        .seg button:hover:not(.active):not(:disabled) { color: #1d1d1f; }
+        .seg button.active { background: #502379; color: #fff; }
+        .seg button:disabled { color: #c7c7cc; cursor: default; }
+        .seg button.active:disabled { background: #c7c7cc; color: #fff; }
+        .seg button:focus-visible { outline: 2px solid #502379; outline-offset: 1px; }
+
+        .play {
+            width: 26px; height: 26px; border-radius: 50%; padding: 0; flex: none;
+            border: 1px solid #ddd; background: #f5f5f7; color: #502379;
+            font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .play:hover:not(:disabled) { background: #e8e8ed; }
+        .play:disabled { color: #c7c7cc; cursor: default; }
+        .play.active { background: #502379; border-color: #502379; color: #fff; }
+        .play svg { width: 16px; height: 16px; }
+        .play:focus-visible { outline: 2px solid #502379; outline-offset: 2px; }
+
+        /* ---- Tooltips (as in snake / bs) ---- */
+        .label-icon {
+            position: relative; display: inline-flex; width: 18px; height: 18px; color: #86868b;
+            cursor: help; outline: none; border-radius: 4px; flex: none;
+        }
+        .label-icon svg { width: 18px; height: 18px; }
+        .label-icon:hover, .label-icon:focus-visible { color: #502379; }
+        .label-icon:focus-visible, .has-tip:focus-visible { box-shadow: 0 0 0 2px #502379; }
+        .has-tip { position: relative; outline: none; border-radius: 4px; }
+        .item-name.has-tip { cursor: help; }
+        .label-icon::after, .has-tip::after {
+            content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: -4px;
+            background: #1d1d1f; color: #fff; font-size: 12px; font-weight: normal; line-height: 1.35;
+            padding: 5px 8px; border-radius: 6px;
+            white-space: normal; width: max-content; max-width: min(250px, 78vw);
+            opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 5;
+        }
+        .tip-right::after { left: auto !important; right: -4px; }
+        .label-icon:focus-visible::after, .has-tip:focus-visible::after { opacity: 1; }
+        .label-icon.tip-on::after, .has-tip.tip-on::after { opacity: 1; }
+        @media (any-hover: hover) {
+            .label-icon:hover::after, .has-tip:hover::after { opacity: 1; }
+        }
+
+        /* ---- Download box with chart (light grey box, as the sheet in bs) ---- */
+        .sheet {
+            background: #f7f7f9; border: 1px solid #e5e5ea; border-radius: 10px;
+            padding: 14px 16px 12px; margin-top: 12px;
+        }
+        .bar { height: 4px; background: #e5e5ea; border-radius: 2px; overflow: hidden; margin: 8px 0 4px; }
+        .bar span { display: block; height: 100%; width: 0; background: #502379; transition: width 0.2s; }
+        #chart { width: 100%; height: auto; display: block; margin-top: 8px; }
+        #chart text { fill: #86868b; font-family: 'Courier New', Courier, monospace; font-size: 11px; }
+        .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #666; margin-top: 4px; }
+        .legend .sw { display: inline-block; width: 9px; height: 9px; margin-right: 5px; }
+
+        /* ---- Collapsible sections ---- */
+        details > summary {
+            list-style: none; cursor: pointer; display: flex; justify-content: space-between;
+            align-items: baseline; gap: 12px; font-weight: bold; font-size: 15px; padding: 4px 0; user-select: none;
+        }
+        details > summary::-webkit-details-marker { display: none; }
+        .summary-title { display: flex; gap: 8px; align-items: baseline; }
+        .chev { color: #502379; display: inline-block; transition: transform 0.2s ease; }
+        details[open] > summary .chev { transform: rotate(90deg); }
+        details > summary:hover .summary-text { color: #502379; }
+        details > summary:focus-visible { outline: 2px solid #502379; outline-offset: 2px; border-radius: 4px; }
+        .abstract p { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 10px 0; }
+
+        #log {
+            height: 170px; overflow: auto; margin: 10px 0;
+            background: #f7f7f9; border: 1px solid #e5e5ea; border-radius: 10px; padding: 10px;
+            font: 12px/1.4 'Courier New', Courier, monospace; white-space: pre-wrap;
+        }
+        .cmdrow { display: flex; gap: 8px; align-items: center; }
+        #cmd {
+            flex: 1; min-width: 0; width: 0; font-family: inherit; font-size: 13px; color: #1d1d1f;
+            border: 1px solid #ddd; border-radius: 20px; padding: 5px 12px; height: 28px; background: #fff;
+        }
+        #cmd:focus-visible { outline: 2px solid #502379; outline-offset: 1px; }
+        #cmd:disabled { background: #f5f5f7; }
+
+        a { color: #502379; }
+        .footer { text-align: center; margin-top: 20px; font-size: 12px; color: #666; }
+        .nowrap { white-space: nowrap; }
+        .footer a { color: #86868b; text-decoration: none; }
+        .footer a:hover { color: #1d1d1f; }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .receipt { padding: 16px; }
+            .store-name { letter-spacing: 1px; }
+            .sheet { padding: 12px 10px 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt">
+        <div class="top">
+            <div class="pill">
+                <button type="button" id="langDE">DE</button>
+                <button type="button" id="langEN">EN</button>
+            </div>
+        </div>
+
+        <div class="store-name">nano-t-logger</div>
+        <div class="subtitle" data-i18n="subtitle"></div>
+
+        <div class="divider"></div>
+
+        <!-- Connection and live reading -->
+        <div class="settings">
+            <span class="setting">
+                <button type="button" class="play has-tip" id="connect"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 5.2l6.2 5.4L8 13.2V2.8l2.8 2.6-6.2 5.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <span class="status" id="status" aria-live="polite"></span>
+            </span>
+            <span class="setting">
+                <button type="button" class="play has-tip" id="now" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M4.4 1.9v2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <span class="seg" id="live" role="group">
+                    <button type="button" class="has-tip tip-right" id="live-off" disabled>–</button>
+                    <button type="button" class="has-tip tip-right" id="live-on" disabled>10 s</button>
+                </span>
+            </span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div id="temps"></div>
+        <div class="note" id="info"></div>
+
+        <div class="divider"></div>
+
+        <!-- Download -->
+        <div class="settings">
+            <span class="setting">
+                <span class="label-icon" tabindex="0" id="lbl-range"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="3" width="12.4" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 6.4h12.4M5 1.6v2.8M11 1.6v2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+                <span class="seg" id="range" role="radiogroup">
+                    <button type="button" class="has-tip" data-n="1" disabled>1</button>
+                    <button type="button" class="has-tip active" data-n="3" disabled>3</button>
+                    <button type="button" class="has-tip" data-n="7" disabled>7</button>
+                    <button type="button" class="has-tip" data-n="0" disabled>∞</button>
+                </span>
+            </span>
+            <button type="button" class="play has-tip tip-right" id="get" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4v8M4.8 7.4 8 10.6l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 13.6h10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        </div>
+
+        <div class="sheet" id="sheet" hidden>
+            <div class="note" id="dlmsg"></div>
+            <div class="bar" id="bar"><span id="barfill"></span></div>
+            <svg id="chart" viewBox="0 0 520 220" style="display:none"></svg>
+            <div class="legend" id="legend"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <details id="console">
+            <summary><span class="summary-title"><span class="chev">▸</span><span class="summary-text" data-i18n="consoleTitle"></span></span></summary>
+            <pre id="log"></pre>
+            <form class="cmdrow" id="cmdform">
+                <input id="cmd" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled>
+                <button type="submit" class="play has-tip tip-right" id="send" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8h10.4M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </form>
+        </details>
+
+        <div class="divider"></div>
+
+        <details>
+            <summary><span class="summary-title"><span class="chev">▸</span><span class="summary-text" data-i18n="howTitle"></span></span></summary>
+            <div class="abstract">
+                <p data-i18n="how1"></p>
+                <p data-i18n="how2"></p>
+                <p data-i18n="how3"></p>
+                <p data-i18n="how4"></p>
+            </div>
+        </details>
+
+        <div class="divider"></div>
+
+        <div class="footer">
+            <span class="nowrap"><a href="https://f418.eu" target="_blank" rel="noopener">https://f418.eu</a> &star;</span>
+            <span class="nowrap"><a href="mailto:info@f418.eu">info@f418.eu</a> &star;</span>
+            <span class="nowrap">2026-12-13</span>
+        </div>
+    </div>
+
+    <script>
+    {
+        "use strict";
+        // ==== Bluetooth: Nordic UART Service of the Nano ============================
+        const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+        const RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // we write commands here
+        const TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // the board notifies answers here
+        const CHUNK = 20;                                     // safe size for every connection
+        let NSENS = 5;                                        // set from the board's STATUS (NUM_PROBES)
+        const LINE = ['#502379', '#4c8743', '#9568c2', '#93c98a', '#1d1d1f',
+                      '#bea0dc', '#6fa866', '#86868b', '#6b3f97', '#b4dbad'];   // T1 … T10
+
+        // ==== Texts =================================================================
+        const T = {
+            en: {
+                subtitle: 'Temperatures from the Nano RP2040 Connect',
+                connect: 'Connect via Bluetooth', disconnect: 'Disconnect',
+                stOff: 'not connected', stBusy: 'connecting …', stOn: 'connected',
+                now: 'Read all probes now', liveOff: 'Live reading off', liveOn: 'Read every 10 seconds',
+                rangeTip: 'Download range in days', r1: 'Last day', r3: 'Last 3 days', r7: 'Last 7 days', r0: 'Everything',
+                get: 'Download CSV', send: 'Send command',
+                sensor: n => 'Probe ' + n, empty: 'no probe',
+                info: (s, n, r, i) => `${s} of ${n} probe${n === 1 ? '' : 's'} · ${r} records · every ${i} s`,
+                ram: ' · RAM only!',
+                receiving: (a, b) => `receiving ${a} / ${b} …`, requesting: 'requesting data …',
+                saved: (n, f) => `${n} records saved as ${f} (+ raw .csv)`,
+                consoleTitle: 'Console', cmdPh: 'command, e.g. STATUS',
+                howTitle: 'How it works',
+                how1: 'Turn on Bluetooth, tap the Bluetooth button and choose “nano-t-logger”. The page sets the board clock and reads all probes. ↻ reads again; “10 s” keeps reading.',
+                how2: 'The calendar picks how much to download: 1, 3 or 7 days, or everything. Two files land in your downloads folder: the export (.tsv, one row per reading, same format as on the Raspberry Pi) and the raw data from the board (.csv).',
+                how3: 'The console sends any command of the logger, e.g. STATUS, INT 600 or HELP.',
+                how4: 'Works in Chrome or Edge on Android, Windows and macOS – not in Firefox or on the iPhone. The Nano accepts one connection at a time: disconnect before the Pi’s nightly download.',
+                noBt: 'This browser has no Web Bluetooth – use Chrome or Edge, over https.',
+                noAnswer: 'no answer from the board', stalled: 'transfer stalled – try again',
+                incomplete: (a, b) => `incomplete: ${a} of ${b} records`, lost: 'connection lost'
+            },
+            de: {
+                subtitle: 'Temperaturen vom Nano RP2040 Connect',
+                connect: 'Per Bluetooth verbinden', disconnect: 'Trennen',
+                stOff: 'nicht verbunden', stBusy: 'verbinde …', stOn: 'verbunden',
+                now: 'Alle Fühler jetzt lesen', liveOff: 'Laufendes Lesen aus', liveOn: 'Alle 10 Sekunden lesen',
+                rangeTip: 'Download-Zeitraum in Tagen', r1: 'Letzter Tag', r3: 'Letzte 3 Tage', r7: 'Letzte 7 Tage', r0: 'Alles',
+                get: 'CSV herunterladen', send: 'Befehl senden',
+                sensor: n => 'Fühler ' + n, empty: 'kein Fühler',
+                info: (s, n, r, i) => `${s} von ${n} Fühler${n === 1 ? '' : 'n'} · ${r} Messungen · alle ${i} s`,
+                ram: ' · nur RAM!',
+                receiving: (a, b) => `empfange ${a} / ${b} …`, requesting: 'frage Daten ab …',
+                saved: (n, f) => `${n} Messungen gespeichert als ${f} (+ Rohdaten .csv)`,
+                consoleTitle: 'Konsole', cmdPh: 'Befehl, z. B. STATUS',
+                howTitle: 'So funktioniert’s',
+                how1: 'Bluetooth einschalten, den Bluetooth-Knopf antippen und „nano-t-logger“ wählen. Die Seite stellt die Uhr des Boards und liest alle Fühler. ↻ liest erneut, „10 s“ liest laufend.',
+                how2: 'Der Kalender wählt, wie viel geladen wird: 1, 3 oder 7 Tage oder alles. Zwei Dateien landen im Download-Ordner: der Export (.tsv, eine Zeile pro Messung, dasselbe Format wie auf dem Raspberry Pi) und die Rohdaten vom Board (.csv).',
+                how3: 'Die Konsole sendet jeden Befehl des Loggers, z. B. STATUS, INT 600 oder HELP.',
+                how4: 'Läuft in Chrome oder Edge auf Android, Windows und macOS – nicht in Firefox und nicht auf dem iPhone. Der Nano nimmt nur eine Verbindung gleichzeitig an: vor dem nächtlichen Download des Pi trennen.',
+                noBt: 'Dieser Browser kann kein Web Bluetooth – bitte Chrome oder Edge, über https.',
+                noAnswer: 'keine Antwort vom Board', stalled: 'Übertragung stockt – bitte erneut versuchen',
+                incomplete: (a, b) => `unvollständig: ${a} von ${b} Messungen`, lost: 'Verbindung verloren'
+            }
+        };
+
+        let lang = 'en';
+        try {
+            const saved = localStorage.getItem('nano-t-logger-lang');
+            if (saved === 'de' || saved === 'en') lang = saved;
+            else lang = (navigator.languages && navigator.languages[0] || navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+        } catch (e) {}
+
+        /**
+         * Texts of the current language.
+         * @returns {object} entry of T
+         */
+        const t = () => T[lang];
+
+        // ==== State =================================================================
+        const $ = id => document.getElementById(id);
+        const enc = new TextEncoder(), dec = new TextDecoder();
+        let device = null, rxChar = null, rxBuf = '', listeners = [];
+        let writeChain = Promise.resolve(), busy = false, quiet = false, connecting = false;
+        let liveTimer = null, range = 3, lastRows = null;          // range in days, 0 = everything
+        let assigned = new Array(NSENS).fill(false), addrs = new Array(NSENS).fill(''), values = new Array(NSENS).fill(null);
+        let infoState = null, noteKey = null, noteArgs = [], noteErr = false;
+
+        // ==== Log ===================================================================
+        /**
+         * Appends a line to the console box, keeping the last 400 lines.
+         * @param {string} line
+         */
+        function log(line) {
+            const el = $('log');
+            el.textContent += line + '\n';
+            const lines = el.textContent.split('\n');
+            if (lines.length > 400) el.textContent = lines.slice(-400).join('\n');
+            el.scrollTop = el.scrollHeight;
+        }
+
+        /**
+         * Shows a message in the download box; stored by key so a language switch re-renders it.
+         * @param {string} key   entry of T, or a literal message
+         * @param {Array} [args] arguments if the entry is a function
+         * @param {boolean} [err] show as error
+         */
+        function note(key, args = [], err = false) {
+            noteKey = key; noteArgs = args; noteErr = err;
+            $('sheet').hidden = false;
+            const v = typeof t()[key] === 'function' ? t()[key](...args) : (t()[key] || key);
+            $('dlmsg').textContent = v;
+            $('dlmsg').className = 'note' + (err ? ' err' : '');
+        }
+
+        /**
+         * Two-digit number.
+         * @param {number} n
+         * @returns {string} e.g. "07"
+         */
+        const pad = n => String(n).padStart(2, '0');
+
+        /**
+         * Local date and time as the board expects it.
+         * @param {Date} [d] default: now
+         * @returns {string} "YYYY-MM-DD HH:MM:SS"
+         */
+        function stamp(d = new Date()) {
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        // ==== Bluetooth I/O =========================================================
+        /**
+         * Handles a BLE notification: splits the text into lines and passes each to the listeners.
+         * @param {Event} ev characteristicvaluechanged event of the TX characteristic
+         */
+        function onNotify(ev) {
+            rxBuf += dec.decode(ev.target.value, { stream: true });
+            let i;
+            while ((i = rxBuf.indexOf('\n')) >= 0) {
+                const line = rxBuf.slice(0, i).replace(/\r$/, '');
+                rxBuf = rxBuf.slice(i + 1);
+                if (!quiet) log('< ' + line);
+                for (const fn of [...listeners]) fn(line);
+            }
+        }
+
+        /**
+         * Sends a command line to the board in CHUNK-byte writes.
+         * Writes are queued, as Web Bluetooth allows one GATT operation at a time.
+         * @param {string} text command without line ending
+         * @returns {Promise<void>} resolves when written
+         */
+        function send(text) {
+            const data = enc.encode(text + '\n');
+            log('> ' + text);
+            const p = writeChain.catch(() => {}).then(async () => {
+                for (let i = 0; i < data.length; i += CHUNK) {
+                    const part = data.slice(i, i + CHUNK);
+                    if (rxChar.writeValueWithResponse) await rxChar.writeValueWithResponse(part);
+                    else await rxChar.writeValue(part);
+                }
+            });
+            writeChain = p;
+            return p;
+        }
+
+        /**
+         * Collects the board's answer: all lines from the first one matching `first`
+         * until `idleMs` without new lines.
+         * @param {function(string): boolean} first recognises the first answer line
+         * @param {number} idleMs    silence that ends the answer
+         * @param {number} timeoutMs time to wait for the first line
+         * @returns {Promise<string[]>} answer lines
+         */
+        function gather(first, idleMs, timeoutMs) {
+            return new Promise((resolve, reject) => {
+                const lines = [];
+                let started = false, idle = null;
+                const timer = setTimeout(() => { stop(); reject(new Error(t().noAnswer)); }, timeoutMs);
+                const fn = line => {
+                    if (!started) { if (!first(line)) return; started = true; clearTimeout(timer); }
+                    lines.push(line);
+                    clearTimeout(idle);
+                    idle = setTimeout(() => { stop(); resolve(lines); }, idleMs);
+                };
+                const stop = () => { clearTimeout(timer); clearTimeout(idle); listeners = listeners.filter(f => f !== fn); };
+                listeners.push(fn);
+            });
+        }
+
+        /**
+         * Sends a command and waits for its answer.
+         * @param {string} cmd command
+         * @param {function(string): boolean} first see gather()
+         * @param {number} [idleMs=500]
+         * @param {number} [timeoutMs=8000]
+         * @returns {Promise<string[]>} answer lines
+         */
+        async function ask(cmd, first, idleMs = 500, timeoutMs = 8000) {
+            const answer = gather(first, idleMs, timeoutMs);
+            await send(cmd);
+            return answer;
+        }
+
+        // ==== Board commands ========================================================
+        /**
+         * Sets the board clock to this device's local time (the board has no battery clock).
+         */
+        async function setClock() { await ask('TIME ' + stamp(), l => l.startsWith('Clock:'), 200, 5000); }
+
+        /**
+         * Reads STATUS: probe count (NSENS), assigned columns, addresses, records, interval, storage.
+         */
+        async function readStatus() {
+            const lines = await ask('STATUS', l => l.startsWith('nano-t-logger fw'), 600, 6000);
+            const find = re => { for (const l of lines) { const m = l.match(re); if (m) return m; } return null; };
+            const rec = find(/^Records: (\d+) \/ (\d+)/), intv = find(/^Interval: (\d+) s/), sto = find(/^Storage: (.*)$/);
+            const np = find(/^Probes: (\d+) \/ (\d+)/);
+            if (np) NSENS = +np[2];
+            assigned = new Array(NSENS).fill(false); addrs = new Array(NSENS).fill('');
+            for (const l of lines) {
+                const m = l.match(/^ T(\d+) (\S+)/);
+                if (m) { assigned[+m[1] - 1] = true; addrs[+m[1] - 1] = m[2]; }
+            }
+            infoState = { s: assigned.filter(Boolean).length, n: NSENS, r: rec ? +rec[1] : 0, i: intv ? +intv[1] : 0, ram: !!(sto && /RAM/.test(sto[1])) };
+            renderInfo();
+        }
+
+        /**
+         * Reads NOW and shows the current temperature of every probe.
+         */
+        async function readNow() {
+            const lines = await ask('NOW', l => l.startsWith('NOW '), 400, 6000);
+            values = new Array(NSENS).fill(null);
+            for (const l of lines) {
+                const m = l.match(/^ T(\d+): (-?\d+\.\d+) C/);
+                if (m) values[+m[1] - 1] = parseFloat(m[2]);
+            }
+            renderTemps();
+        }
+
+        /**
+         * Downloads records with GET and checks them against the #BEGIN/#END counts.
+         * @param {number} n newest n records, 0 = everything
+         * @returns {Promise<{header: string, rows: string[]}>} CSV header and data lines
+         */
+        function getLog(n) {
+            return new Promise((resolve, reject) => {
+                let want = null, header = null, rows = [], idle = null;
+                const arm = () => { clearTimeout(idle); idle = setTimeout(() => { stop(); reject(new Error(t().stalled)); }, 20000); };
+                const fn = line => {
+                    arm();
+                    if (want === null) {
+                        const b = line.match(/^#BEGIN records=(\d+)/);
+                        if (b) { want = +b[1]; progress(0, want); }
+                        return;
+                    }
+                    if (line.startsWith('idx,')) { header = line; return; }
+                    const e = line.match(/^#END records=(\d+)/);
+                    if (e) {
+                        stop();
+                        if (rows.length === want && +e[1] === want) resolve({ header, rows });
+                        else reject(new Error(t().incomplete(rows.length, want)));
+                        return;
+                    }
+                    if (line && !line.startsWith('#')) {
+                        rows.push(line);
+                        if (rows.length % 25 === 0) progress(rows.length, want);
+                    }
+                };
+                const stop = () => { clearTimeout(idle); listeners = listeners.filter(f => f !== fn); };
+                listeners.push(fn);
+                arm();
+                send(n > 0 ? 'GET ' + n : 'GET').catch(err => { stop(); reject(err); });
+            });
+        }
+
+        /**
+         * Updates the progress bar and message.
+         * @param {number} a records received
+         * @param {number} b records expected
+         */
+        function progress(a, b) {
+            $('barfill').style.width = (b ? Math.round(100 * a / b) : 100) + '%';
+            note('receiving', [a, b]);
+        }
+
+        /**
+         * File name for a download.
+         * @param {Date} d time of the download
+         * @param {string} ext "csv" or "tsv"
+         * @returns {string} "YYYY-MM-DD_HHMM_nano-t-logger.<ext>"
+         */
+        function stampName(d, ext) {
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_nano-t-logger.${ext}`;
+        }
+
+        /**
+         * Saves text as a file in the browser's download folder.
+         * @param {string} name file name
+         * @param {string} text content
+         * @param {string} type MIME type
+         */
+        function saveFile(name, text, type) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([text], { type }));
+            a.download = name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        }
+
+        /**
+         * Raw CSV exactly as the board sent it.
+         * @param {?string} header CSV header line
+         * @param {string[]} rows data lines
+         * @returns {string} file content
+         */
+        function csvText(header, rows) {
+            const head = header || ['idx', 'time', ...Array.from({ length: NSENS }, (_, i) => 'T' + (i + 1))].join(',');
+            return [head, ...rows].join('\n') + '\n';
+        }
+
+        /**
+         * Export TSV in the same format as the Raspberry Pi's nano-t-logger.tsv:
+         * #-header, column names, one row per reading, sorted, no rows without clock time.
+         * @param {?string} header CSV header line
+         * @param {string[]} rows CSV data lines
+         * @returns {string} file content
+         */
+        function tsvText(header, rows) {
+            const n = header ? header.split(',').length - 2 : NSENS;
+            const out = [], seen = new Set();
+            let skipped = 0;
+            for (const r of rows) {
+                const c = r.split(',');
+                if (c[1].startsWith('+')) { skipped++; continue; }      // no clock time yet
+                if (seen.has(c[1])) continue;
+                seen.add(c[1]);
+                const [date, time] = c[1].split(' ');
+                const vals = c.slice(2);
+                while (vals.length < n) vals.push('');
+                out.push([date, time, ...vals].join('\t'));
+            }
+            out.sort();
+            return [
+                '# nano-t-logger - temperature log',
+                `# exported ${stamp()} by the web app from 1 download; left out for lack of clock time: ${skipped}`,
+                '# columns, tab-separated:',
+                '#   date   YYYY-MM-DD, local time of the logger',
+                '#   time   HH:mm:ss, local time of the logger',
+                `#   T1..T${n}  temperature in deg C, 2 decimals; empty = no reading`,
+                '# when clocks go back in October, the repeated hour is kept only once',
+                ['date', 'time', ...Array.from({ length: n }, (_, i) => 'T' + (i + 1))].join('\t'),
+                ...out
+            ].join('\n') + '\n';
+        }
+
+        // ==== Chart: plain SVG ======================================================
+        /**
+         * Draws the downloaded data as a line per probe in plain SVG; gaps break the line.
+         * @param {string[]} rows CSV data lines
+         */
+        function drawChart(rows) {
+            const svg = $('chart'), W = 520, H = 220, L = 40, R = 6, Tp = 8, B = 24;
+            const data = rows.map(r => r.split(','));
+            const series = [];
+            let lo = Infinity, hi = -Infinity;
+            const cols = Math.max(0, ...data.map(c => c.length - 2));
+            for (let s = 0; s < cols; s++) {
+                const pts = data.map(c => (c[2 + s] === '' || c[2 + s] == null) ? null : parseFloat(c[2 + s]));
+                if (pts.some(v => v != null)) series.push({ s, pts });
+                for (const v of pts) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+            }
+            if (!series.length) { svg.style.display = 'none'; $('legend').innerHTML = ''; return; }
+            if (hi - lo < 1) { lo -= 0.5; hi += 0.5; }
+            const m = (hi - lo) * 0.08; lo -= m; hi += m;
+            const n = data.length;
+            const x = i => L + (n < 2 ? 0 : i * (W - L - R) / (n - 1));
+            const y = v => Tp + (hi - v) * (H - Tp - B) / (hi - lo);
+            const NS = 'http://www.w3.org/2000/svg';
+            svg.innerHTML = '';
+            const el = (tag, attrs, text) => {
+                const e = document.createElementNS(NS, tag);
+                for (const k in attrs) e.setAttribute(k, attrs[k]);
+                if (text != null) e.textContent = text;
+                svg.appendChild(e); return e;
+            };
+            const fmtAxis = v => v.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            for (let k = 0; k <= 4; k++) {
+                const v = lo + (hi - lo) * k / 4, yy = y(v);
+                el('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: '#e5e5ea', 'stroke-width': 1, 'stroke-dasharray': k ? '3 3' : '' });
+                el('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end' }, fmtAxis(v));
+            }
+            const tl = c => (c && c[1]) ? c[1].replace(/^\d{4}-/, '').replace(/:\d\d$/, '') : '';
+            el('text', { x: L, y: H - 6 }, tl(data[0]));
+            el('text', { x: W - R, y: H - 6, 'text-anchor': 'end' }, tl(data[n - 1]));
+            for (const { s, pts } of series) {                  // one line per gap-free run
+                let run = [];
+                const flush = () => { if (run.length > 1) el('polyline', { points: run.join(' '), fill: 'none', stroke: LINE[s % LINE.length], 'stroke-width': 1.6, 'stroke-linejoin': 'round' }); run = []; };
+                pts.forEach((v, i) => { if (v == null) flush(); else run.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); });
+                flush();
+            }
+            svg.style.display = 'block';
+            $('legend').innerHTML = series.map(({ s }) => `<span><span class="sw" style="background:${LINE[s % LINE.length]}"></span>T${s + 1}</span>`).join('');
+        }
+
+        // ==== Rendering =============================================================
+        /**
+         * Tells whether the board is connected and ready.
+         * @returns {boolean}
+         */
+        function connected() { return !!(device && device.gatt.connected && rxChar); }
+
+        /**
+         * Renders the receipt rows T1 … Tn with the latest values.
+         */
+        function renderTemps() {
+            const box = $('temps');
+            box.innerHTML = '';
+            const loc = lang === 'de' ? 'de-DE' : 'en-GB';
+            for (let i = 0; i < NSENS; i++) {
+                const r = document.createElement('div');
+                r.className = 'item';
+                const n = document.createElement('span');
+                n.className = 'item-name';
+                n.textContent = 'T' + (i + 1);
+                if (addrs[i]) { n.classList.add('has-tip'); n.tabIndex = 0; n.dataset.tip = t().sensor(i + 1) + ': ' + addrs[i]; }
+                const v = document.createElement('span');
+                const ok = values[i] != null;
+                v.className = 'value' + (ok ? '' : ' off');
+                v.textContent = ok ? values[i].toLocaleString(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' °C'
+                                   : (connected() && !assigned[i] ? t().empty : '–');
+                r.append(n, v);
+                box.appendChild(r);
+            }
+        }
+
+        /**
+         * Renders the line below the values: probes, records, interval, storage warning.
+         */
+        function renderInfo() {
+            if (!infoState || !connected()) { $('info').textContent = ''; return; }
+            const loc = lang === 'de' ? 'de-DE' : 'en-GB';
+            $('info').textContent = t().info(infoState.s, infoState.n, infoState.r.toLocaleString(loc), infoState.i) + (infoState.ram ? t().ram : '');
+            $('info').className = 'note' + (infoState.ram ? ' err' : '');
+        }
+
+        /**
+         * Enables or disables the buttons for the current connection and busy state.
+         */
+        function renderControls() {
+            const on = connected(), ok = on && !busy;
+            const c = $('connect');
+            c.classList.toggle('active', on);
+            c.disabled = busy && !on;
+            c.dataset.tip = on ? t().disconnect : t().connect;
+            c.setAttribute('aria-label', c.dataset.tip);
+            $('status').textContent = connecting ? t().stBusy : on ? t().stOn : t().stOff;
+            $('status').classList.toggle('on', on);
+            $('now').disabled = !ok;
+            $('get').disabled = !ok;
+            $('cmd').disabled = !ok;
+            $('send').disabled = !ok;
+            $('live-off').disabled = $('live-on').disabled = !on;
+            $('live-off').classList.toggle('active', !liveTimer);
+            $('live-on').classList.toggle('active', !!liveTimer);
+            document.querySelectorAll('#range button').forEach(b => {
+                b.disabled = !ok;
+                b.classList.toggle('active', +b.dataset.n === range);
+                b.setAttribute('aria-checked', +b.dataset.n === range);
+            });
+        }
+
+        /**
+         * Runs one board operation at a time; shows errors in the download box.
+         * @param {function(): Promise<void>} fn operation
+         */
+        async function run(fn) {
+            if (busy) return;
+            busy = true; renderControls();
+            try { await fn(); }
+            catch (e) { log('! ' + e.message); if (e.name !== 'NotFoundError') note(e.message, [], true); }
+            finally { busy = false; quiet = false; connecting = false; renderControls(); }
+        }
+
+        // ==== Connect ===============================================================
+        /**
+         * Lets the user pick the board, connects, subscribes to notifications,
+         * then sets the clock and reads status and current values.
+         */
+        async function connect() {
+            device = await navigator.bluetooth.requestDevice({
+                filters: [{ services: [NUS] }, { namePrefix: 'nano-t-logger' }],
+                optionalServices: [NUS]
+            });
+            device.addEventListener('gattserverdisconnected', () => {
+                rxChar = null; stopLive(); log('! ' + t().lost);
+                values = new Array(NSENS).fill(null);
+                renderTemps(); renderInfo(); renderControls();
+            });
+            connecting = true; renderControls();
+            const server = await device.gatt.connect();
+            const svc = await server.getPrimaryService(NUS);
+            const tx = await svc.getCharacteristic(TX);
+            rxChar = await svc.getCharacteristic(RX);
+            tx.addEventListener('characteristicvaluechanged', onNotify);
+            await tx.startNotifications();
+            rxBuf = '';
+            connecting = false; renderControls();
+            await setClock();               // the board has no battery clock: set it on every connect
+            await readStatus();
+            await readNow();
+        }
+
+        /**
+         * Stops the 10-second live reading.
+         */
+        function stopLive() { clearInterval(liveTimer); liveTimer = null; }
+
+        // ==== Language ==============================================================
+        /**
+         * Switches all texts, tooltips and rendered values to a language.
+         * @param {string} l "de" or "en"
+         */
+        function setLanguage(l) {
+            lang = l;
+            document.documentElement.lang = l;
+            document.querySelectorAll('[data-i18n]').forEach(e => { const k = e.dataset.i18n; if (typeof t()[k] === 'string') e.textContent = t()[k]; });
+            $('langDE').classList.toggle('active', l === 'de');
+            $('langEN').classList.toggle('active', l === 'en');
+            const tip = (id, k) => { $(id).dataset.tip = t()[k]; $(id).setAttribute('aria-label', t()[k]); };
+            tip('now', 'now'); tip('live-off', 'liveOff'); tip('live-on', 'liveOn');
+            tip('lbl-range', 'rangeTip'); tip('get', 'get'); tip('send', 'send');
+            $('lbl-range').setAttribute('role', 'img');
+            document.querySelectorAll('#range button').forEach(b => { b.dataset.tip = t()['r' + b.dataset.n]; b.setAttribute('aria-label', b.dataset.tip); });
+            $('cmd').placeholder = t().cmdPh;
+            if (noteKey) note(noteKey, noteArgs, noteErr);
+            renderTemps(); renderInfo(); renderControls();
+            if (lastRows) drawChart(lastRows);
+        }
+
+        // ==== Wire up ===============================================================
+        if (!navigator.bluetooth) {
+            $('connect').disabled = true;
+            noteKey = 'noBt'; noteErr = true;
+        }
+        $('connect').addEventListener('click', e => {
+            e.currentTarget.blur();
+            if (connected()) { device.gatt.disconnect(); return; }
+            run(connect);
+        });
+        $('now').addEventListener('click', e => { e.currentTarget.blur(); run(readNow); });
+        $('live-off').addEventListener('click', () => { stopLive(); renderControls(); });
+        $('live-on').addEventListener('click', () => {
+            if (liveTimer) return;
+            liveTimer = setInterval(() => { if (connected() && !busy) run(readNow); }, 10000);
+            renderControls();
+        });
+        document.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => { range = +b.dataset.n; renderControls(); }));
+        $('get').addEventListener('click', e => {
+            e.currentTarget.blur();
+            run(async () => {
+                $('barfill').style.width = '0';
+                note('requesting');
+                quiet = true;
+                const interval = (infoState && infoState.i) || 300;          // records per day follow the board's interval
+                const { header, rows } = await getLog(range > 0 ? Math.ceil(range * 86400 / interval) + 1 : 0);
+                quiet = false;
+                const d = new Date();
+                const name = stampName(d, 'tsv');
+                saveFile(stampName(d, 'csv'), csvText(header, rows), 'text/csv');
+                saveFile(name, tsvText(header, rows), 'text/tab-separated-values');
+                $('barfill').style.width = '100%';
+                note('saved', [rows.length, name]);
+                log('< ' + rows.length + ' records received');
+                lastRows = rows;
+                drawChart(rows);
+            });
+        });
+        $('cmdform').addEventListener('submit', ev => {
+            ev.preventDefault();
+            const c = $('cmd').value.trim();
+            if (!c) return;
+            $('cmd').value = '';
+            run(async () => { await send(c); });
+        });
+
+        // Touch screens have no hover: a tap shows an element's explanation for a moment (as in bs)
+        if (window.matchMedia('(any-hover: none)').matches) {
+            let tipTimer = null, tipEl = null;
+            const hide = () => { if (tipEl) tipEl.classList.remove('tip-on'); tipEl = null; clearTimeout(tipTimer); };
+            document.addEventListener('click', e => {
+                const el = e.target.closest('.has-tip, .label-icon');
+                hide();
+                if (!el || !el.dataset.tip) return;
+                setTimeout(() => { tipEl = el; el.classList.add('tip-on'); tipTimer = setTimeout(hide, 3000); }, 0);
+            });
+        }
+        $('langDE').addEventListener('click', () => { try { localStorage.setItem('nano-t-logger-lang', 'de'); } catch (e) {} setLanguage('de'); });
+        $('langEN').addEventListener('click', () => { try { localStorage.setItem('nano-t-logger-lang', 'en'); } catch (e) {} setLanguage('en'); });
+
+        setLanguage(lang);
+    }
+    </script>
+</body>
+</html>
