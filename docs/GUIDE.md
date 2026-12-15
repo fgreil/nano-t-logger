@@ -68,7 +68,9 @@ apart by their factory-programmed 64-bit address. One resistor is enough for all
    core.)
 2. **Library Manager** → install ArduinoBLE (Arduino), OneWire (Paul Stoffregen),
    DallasTemperature (Miles Burton), LittleFS_Mbed_RP2040 (Khoi Hoang).
-3. Open `firmware/firmware.ino` and upload.
+3. Open `nano-t-logger.ino` and upload. The IDE needs the sketch in a folder of the
+   same name: a `git clone` gives exactly that; from a GitHub ZIP (`nano-t-logger-main`)
+   the IDE offers to move it into a `nano-t-logger` folder – accept.
 4. Serial Monitor, 115200 baud: you should see the sensor count,
    `BLE advertising as nano-t-logger` and `Storage: flash (LittleFS)`.
 
@@ -335,20 +337,18 @@ Test with one sensor and `INT 5` before a long run.
 
 ## 10. Updating the project page
 
-`f418-nano-t-logger.html` is the page for f418.eu/nano-t-logger. It carries copies of
-the web app, the sketch and the Pi script, so all three can be downloaded from the page
-alone. After changing one of them, refresh the copies (Linux or Raspberry Pi, in the
-repository folder):
+`f418-nano-t-logger.html` is the page for f418.eu/nano-t-logger. Its three download
+buttons are plain links to files in the same folder, so upload these four files together:
 
-```sh
-app=$(base64 -w0 nano-t-logger.html)
-ino=$(base64 -w0 firmware/firmware.ino)
-sh=$(base64 -w0 nano-t-logger.sh)
-sed -i -e "s|\(app: { name: 'nano-t-logger.html', type: 'text/html', b64: '\)[^']*'|\1$app'|" \
-       -e "s|\(ino: { name: 'firmware.ino', type: 'text/plain', b64: '\)[^']*'|\1$ino'|" \
-       -e "s|\(sh: { name: 'nano-t-logger.sh', type: 'text/x-shellscript', b64: '\)[^']*'|\1$sh'|" \
-       f418-nano-t-logger.html
-```
+| File on the server | From the repository |
+| --- | --- |
+| `index.html` (or any name) | `f418-nano-t-logger.html` |
+| `nano-t-logger.ino` | `nano-t-logger.ino` |
+| `nano-t-logger.sh` | `nano-t-logger.sh` |
+| `nano-t-logger.html` | `nano-t-logger.html` |
+
+After changing the sketch, the script or the app, upload the changed file again; the
+page itself stays as it is.
 
 The wiring drawing is also inlined in the page; after changing `docs/sensors.svg`,
 replace the `<svg …>…</svg>` inside `<div class="figure">` with the new file's content.
